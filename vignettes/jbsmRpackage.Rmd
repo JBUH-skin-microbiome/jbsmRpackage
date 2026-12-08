@@ -1,0 +1,217 @@
+---
+title: "jbsmRpackage 사용 예제"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{jbsmRpackage 사용 예제}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE, warning = FALSE,
+                      fig.width = 7, fig.height = 4.5, dpi = 90)
+```
+
+이 문서는 `phyloseq` 패키지에 들어 있는 예제 데이터 `GlobalPatterns`로 jbsmRpackage의 주요 함수를 순서대로 돌려 봅니다.
+분석 흐름은 **전처리 → 알파 다양성 → 베타 다양성 → 조성 → 차등 풍부도 → 저장** 순서입니다.
+
+> 계산 시간을 줄이려고 permutation 수를 99로 낮췄습니다. 실제 분석에서는 기본값(9999)을 쓰세요.
+
+## 0. 예제 데이터 준비
+
+```{r data}
+library(jbsmRpackage)
+library(phyloseq)
+
+data("GlobalPatterns")
+
+# 피부·혀·대변 샘플만 사용하고, 속도를 위해 상위 500개 taxa만 남김
+ps <- subset_samples(GlobalPatterns, SampleType %in% c("Feces", "Skin", "Tongue"))
+ps <- prune_taxa(names(sort(taxa_sums(ps), decreasing = TRUE))[1:500], ps)
+sample_data(ps)$SampleType <- factor(sample_data(ps)$SampleType,
+                                     levels = c("Skin", "Tongue", "Feces"))
+
+# 공변량 / strata 예시용 가상 메타데이터 (실제 데이터 아님)
+sample_data(ps)$Age     <- c(25, 31, 44, 52, 38, 29, 61, 47, 35)[seq_len(nsamples(ps))]
+sample_data(ps)$Subject <- rep(c("S1", "S2", "S3"), length.out = nsamples(ps))
+
+ps
+table(sample_data(ps)$SampleType)
+```
+
+## 1. 전처리 (`preprocessing.R`)
+
+### Taxonomy 정리: `tax_clean()`
+빈 계급을 상위 계급 이름 + 접미사(`_p`, `_c`, `_o`, `_f`, `_g`)로 채웁니다. phyloseq 객체를 넣고 받습니다.
+
+```{r tax_clean, results = "hide"}
+ps <- tax_clean(ps)
+```
+> 원본 코드 그대로 Species는 `Genus_Species`로 붙입니다. GlobalPatterns처럼 Species에 이미 속 이름이 들어 있는 DB에서는 속 이름이 두 번 붙습니다 (코드 주석: "database에 따라 다름").
+
+```{r tax_clean_show}
+head(tax_table(ps)[, c("Phylum", "Family", "Genus", "Species")], 5)
+```
+
+### 필터: `filter_phyloseq_custom()`
+prevalence(검출 샘플 비율)와 평균 상대 풍부도 기준을 **둘 다** 만족하는 taxa만 남깁니다.
+
+```{r filter}
+filt <- filter_phyloseq_custom(ps, abundance_threshold = 1e-4, prevalence_threshold = 0.1)
+c(before = ntaxa(ps), after = ntaxa(filt$ps.filt))
+ps_f <- filt$ps.filt
+```
+
+### Read / taxa 요약: `summarize_phy()`
+
+```{r summarize}
+summarize_phy(ps_f)                        # 전체
+summarize_phy(ps_f, group = "SampleType")  # 그룹별
+```
+
+## 2. 알파 다양성 (`alpha_diversity.R`)
+
+```{r alpha_df}
+alpha <- create_alpha_diversity_df(ps_f, indices = c("Observed", "Shannon", "InvSimpson"))
+head(alpha[, c("SampleID", "Observed", "Shannon", "SampleType")])
+```
+
+### 그림: `alpha_plot()`
+`style = "hs"`(기본, HS_microbiome_meta 방식), `"violin"`, `"box"` 중 선택합니다.
+쌍별 Wilcoxon은 기본 BH 보정이고, 브래킷은 데이터 위에 자동으로 쌓이며 KW 라벨은 맨 위에 붙습니다.
+`hide.ns = TRUE`로 유의한 쌍만 표시할 수 있습니다.
+
+```{r alpha_plot, fig.width = 8, fig.height = 4.2}
+p1 <- alpha_plot(alpha, x_ = "SampleType", y_ = "Shannon")
+p2 <- alpha_plot(alpha, x_ = "SampleType", y_ = "Observed", style = "violin", p.adjust.method = "none")
+p1 + p2
+```
+
+### 통계표: `alpha_df()`
+
+```{r alpha_stats}
+a_res <- alpha_df(alpha, group = "SampleType", indices = c("Observed", "Shannon"))
+a_res$p_val_df[, c("index", "group1", "group2", "Wilcoxon", "Wilcoxon.adjust")]
+```
+
+## 3. 베타 다양성 (`beta_diversity.R`)
+
+### `beta_plot()`: PCoA + PERMANOVA + PERMDISP
+
+```{r beta, fig.show = "hide"}
+b <- beta_plot(ps_f, type = "SampleType", type_col = c("#E31A1C", "#1F78B4", "#4D4D4D"),
+               indices = c("bray", "wunifrac"), nperm = 99)
+```
+```{r beta_show, fig.width = 8, fig.height = 4}
+b$plot$Total   # 개별 그림은 b$plot$bray, b$plot$wunifrac
+b$results$bray
+```
+
+공변량을 넣을 때는 `by = "margin"`으로 해야 공변량을 보정한 그룹 효과가 나옵니다.
+`strata`는 같은 사람 안에서 여러 부위·시점을 비교할 때 씁니다.
+
+기본 축 모양은 논문용(`axis_style = "paper"`: 축 눈금·값 없음, 축 제목 왼쪽 아래)입니다. 눈금이 있는 원래 모양은 `axis_style = "default"`입니다.
+글씨 크기는 `font_size`(기본 10pt)로 축·범례·통계 표시를 한 번에 맞춥니다.
+
+```{r beta_paper, fig.show = "hide"}
+bp <- beta_plot(ps_f, type = "SampleType", type_col = c("#E31A1C", "#1F78B4", "#4D4D4D"),
+                indices = "bray", nperm = 99, axis_style = "default")
+```
+```{r beta_paper_show, fig.width = 5, fig.height = 4}
+bp$plots$bray
+```
+
+```{r beta_cov, fig.show = "hide"}
+b2 <- beta_plot(ps_f, type = "SampleType", type_col = c("#E31A1C", "#1F78B4", "#4D4D4D"),
+                indices = "bray", covariates = "Age", by = "margin", nperm = 99)
+attr(b2$results$bray, "adonis2")   # 모든 항의 PERMANOVA 표
+```
+
+### 그룹 덴드로그램: `dendrogram_group_centroid()`
+
+```{r dendro, fig.width = 5, fig.height = 3.5}
+d <- dendrogram_group_centroid(ps_f, group_var = "SampleType")
+d$plot
+```
+
+## 4. 조성 (`taxa_composition.R`)
+
+```{r melt}
+ps_genus <- tax_glom(ps_f, "Genus")
+ps_rel   <- transform_sample_counts(ps_genus, function(x) x / sum(x))
+melt     <- psmelt(ps_rel)
+top10    <- names(sort(taxa_sums(ps_rel), decreasing = TRUE))[1:10]   # 상위 10개 OTU ID
+```
+
+### 누적 막대그래프: `taxa_plot()`
+
+```{r taxa_plot, fig.width = 9, fig.height = 5}
+tp <- taxa_plot(melt, taxa = "Genus", tax_otu = top10, x_axis = "Sample")
+tp$plot + ggplot2::facet_grid(~ SampleType, scales = "free_x", space = "free_x")
+```
+
+`palette = "hs"`를 주면 HS_microbiome_meta 색 조합을 씁니다. 문(phylum)마다 가장 진한 색과 가장 연한 색이
+정해져 있고, 그 문 안의 taxa 수만큼 사이 색이 자동으로 만들어집니다. 팔레트 목록은 `taxa_palettes`에 있습니다.
+
+```{r taxa_plot_hs, fig.width = 9, fig.height = 5}
+tp_hs <- taxa_plot(melt, taxa = "Genus", tax_otu = top10, x_axis = "Sample", palette = "hs")
+tp_hs$plot + ggplot2::facet_grid(~ SampleType, scales = "free_x", space = "free_x")
+```
+
+### 표: `Abund_cal()`, `Taxa_composition_table()`
+
+```{r tables}
+head(Abund_cal(ps_genus, tax_level = "Phylum", group = "SampleType"))
+Taxa_composition_table(ps_f, tax_level = "Phylum", group = "SampleType", cutoff = 0.01)
+```
+
+## 5. 차등 풍부도 (`differential_abundance.R`)
+
+### 평균 풍부도 그림: `mean_plot()`
+막대(평균 ± SE) + 히트맵(3그룹 이상) 또는 LFC(2그룹) + p / q 값.
+
+```{r mean_plot, results = "hide", fig.show = "hide"}
+mp <- mean_plot(melt, tax_level = "Genus", tax_otu = top10, type = "SampleType",
+                palet = c("#E31A1C", "#1F78B4", "#4D4D4D"))
+```
+```{r mean_plot_show, fig.width = 10, fig.height = 5}
+mp$plot
+```
+
+### taxon별 검정표: `Calculate_P_Values_sample_based()`
+
+```{r pvals}
+pv <- Calculate_P_Values_sample_based(ps_genus, tax_level = "Phylum", group_column = "SampleType")
+head(pv)
+```
+
+### 볼케이노: `volcano_by_rank()`
+
+```{r volcano, fig.width = 6, fig.height = 4.5}
+ps2 <- subset_samples(ps_f, SampleType %in% c("Skin", "Feces"))
+v <- volcano_by_rank(ps2, rank = "Genus", group_col = "SampleType", g1 = "Feces", g2 = "Skin",
+                     x_lim = 40, y_lim = 2, top_N = 5)
+v$p_plot
+```
+
+### ANCOM-BC2 결과 그림
+ANCOMBC 패키지로 얻은 결과를 그대로 넣습니다 (이 문서에서는 실행하지 않음).
+
+```{r ancombc, eval = FALSE}
+out <- ANCOMBC::ancombc2(data = ps_genus, tax_level = "Genus", fix_formula = "SampleType",
+                         group = "SampleType", global = TRUE, pairwise = TRUE)
+abc2_plot(out, var = "SampleType", method = "primary")
+make_barplots_with_p(out$res, prefix = "SampleType")
+```
+
+## 6. 저장 (`utils.R`)
+
+```{r save, eval = FALSE}
+save_ggplot_to_pptx(p1, path = "figures", filename = "alpha_shannon.pptx", width = 4, height = 4)
+write_session_info("results/sessionInfo.txt")
+```
+
+## 함수 목록
+전체 함수 목록과 출처, 수정 내역은 `docs/function_inventory.md`에 있습니다.
