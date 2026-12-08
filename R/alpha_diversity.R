@@ -230,6 +230,7 @@ calculate_rarefaction_curves <- function(psdata, measures, depths) {
 #   - alpha_plot + alpha_plot2 merged; style = "hs" (default), "violin" (CA alpha_plot), "box" (alpha_plot2)
 #   - pairwise Wilcoxon adjusted with p.adjust.method (default "BH"); "none" = raw p
 #   - brackets stacked automatically above the data; KW label on top as "KW, p = 0.012 *"
+#   - hide.ns = TRUE by default (only significant pairs shown)
 #   - ylim / y_kruskal are optional (NULL = automatic)
 #' Alpha diversity plot with Kruskal-Wallis and adjusted pairwise Wilcoxon
 #'
@@ -243,14 +244,14 @@ calculate_rarefaction_curves <- function(psdata, measures, depths) {
 #' @param col Group colours.
 #' @param style "hs" (default), "violin" or "box".
 #' @param p.adjust.method Adjustment for pairwise Wilcoxon (default "BH"; "none" = raw p).
-#' @param hide.ns Show only significant pairs.
+#' @param hide.ns Show only significant pairs (default TRUE; FALSE shows all pairs).
 #' @param step Bracket spacing as a fraction of the data range.
 #' @param font_size Size (pt) of all text: axes and p-value labels.
 #' @export
 alpha_plot <- function(table, x_, y_ = "Shannon", colx_ = x_, ylim = NULL, y_kruskal = NULL,
                        col = c("#E31A1C", "#1F78B4", "#4D4D4D"),
                        style = c("hs", "violin", "box"), p.adjust.method = "BH",
-                       hide.ns = FALSE, step = 0.11, font_size = 10) {
+                       hide.ns = TRUE, step = 0.11, font_size = 10) {
   style <- match.arg(style)
   table <- as.data.frame(table)
   if (!is.factor(table[[x_]])) table[[x_]] <- factor(table[[x_]])

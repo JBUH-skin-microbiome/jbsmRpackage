@@ -81,11 +81,12 @@ head(alpha[, c("SampleID", "Observed", "Shannon", "SampleType")])
 ### 그림: `alpha_plot()`
 `style = "hs"`(기본, HS_microbiome_meta 방식), `"violin"`, `"box"` 중 선택합니다.
 쌍별 Wilcoxon은 기본 BH 보정이고, 브래킷은 데이터 위에 자동으로 쌓이며 KW 라벨은 맨 위에 붙습니다.
-`hide.ns = TRUE`로 유의한 쌍만 표시할 수 있습니다.
+기본으로 유의한 쌍만 표시하고(`hide.ns = TRUE`), 모든 쌍을 보려면 `hide.ns = FALSE`로 씁니다.
 
 ```{r alpha_plot, fig.width = 8, fig.height = 4.2}
 p1 <- alpha_plot(alpha, x_ = "SampleType", y_ = "Shannon")
-p2 <- alpha_plot(alpha, x_ = "SampleType", y_ = "Observed", style = "violin", p.adjust.method = "none")
+p2 <- alpha_plot(alpha, x_ = "SampleType", y_ = "Observed", style = "violin", p.adjust.method = "none",
+                 hide.ns = FALSE)
 p1 + p2
 ```
 

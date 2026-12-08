@@ -14,7 +14,7 @@ alpha_plot(
   col = c("#E31A1C", "#1F78B4", "#4D4D4D"),
   style = c("hs", "violin", "box"),
   p.adjust.method = "BH",
-  hide.ns = FALSE,
+  hide.ns = TRUE,
   step = 0.11,
   font_size = 10
 )
@@ -38,7 +38,7 @@ alpha_plot(
 
 \item{p.adjust.method}{Adjustment for pairwise Wilcoxon (default "BH"; "none" = raw p).}
 
-\item{hide.ns}{Show only significant pairs.}
+\item{hide.ns}{Show only significant pairs (default TRUE; FALSE shows all pairs).}
 
 \item{step}{Bracket spacing as a fraction of the data range.}
 

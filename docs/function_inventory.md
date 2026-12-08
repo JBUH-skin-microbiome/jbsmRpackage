@@ -22,7 +22,7 @@ Code changes are marked in the source:
 | Function | Source | Note |
 |---|---|---|
 | `create_alpha_diversity_df` | CA | `indices` argument, SampleID column |
-| `alpha_plot` | CA alpha_plot + alpha_plot2, HS_microbiome_meta | **[change]** merged; `style = "hs"`(default, HS alpha_vertical) / `"violin"` / `"box"`; BH by default; brackets stacked automatically, KW label on top as `KW, p = 0.012 *`; `hide.ns`; `font_size` |
+| `alpha_plot` | CA alpha_plot + alpha_plot2, HS_microbiome_meta | **[change]** merged; `style = "hs"`(default, HS alpha_vertical) / `"violin"` / `"box"`; BH by default; brackets stacked automatically, KW label on top as `KW, p = 0.012 *`; `hide.ns = TRUE` by default (only significant pairs); `font_size` |
 | `alpha_df` | CA (2026-07) | `indices`, NA handling, `p_adjust_method` |
 | `calculate_rarefaction_curves` | Swab | |
 
