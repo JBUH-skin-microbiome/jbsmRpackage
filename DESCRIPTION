@@ -1,15 +1,55 @@
 Package: jbsmRpackage
 Title: JBUH Skin Microbiome R Utilities
-Version: 0.1.0
-Authors@R:
-    person("So-Yeon", "Kim",
-           email = "kim.soyeon.bio@gmail.com",
-           role = c("aut", "cre"))
-Description: Utility functions for skin microbiome analysis,
-    developed at JBUH Skin Microbiome Lab.
+Version: 0.2.0
+Authors@R: c(
+    person("So-Yeon", "Kim", email = "kim.soyeon.bio@gmail.com",
+           role = c("aut", "cre")),
+    person("KitHubb", role = "aut",
+           comment = "Original functions: Functions_for_Microbiome, CA_HV_reseq_R, MockITS, Swab_comparison"))
+Description: Analysis and visualisation functions for amplicon microbiome
+    data (phyloseq based), developed at the JBUH Skin Microbiome Lab.
+    Functions are collected from lab analysis repositories and kept as
+    originally written, with fixes marked '[jbsm fix]'.
 License: MIT + file LICENSE
 Encoding: UTF-8
-LazyData: true
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
-
+RoxygenNote: 7.3.1
+Depends: R (>= 4.1.0)
+Imports:
+    broom,
+    dplyr,
+    GGally,
+    ggplot2,
+    ggpubr,
+    ggrepel,
+    ggtext,
+    glue,
+    grDevices,
+    magrittr,
+    methods,
+    officer,
+    patchwork,
+    phyloseq,
+    plyr,
+    purrr,
+    RColorBrewer,
+    reshape2,
+    rlang,
+    stats,
+    stringr,
+    tibble,
+    tidyr,
+    utils,
+    vegan
+Suggests:
+    ape,
+    ggdendro,
+    knitr,
+    pairwiseAdonis,
+    picante,
+    rmarkdown,
+    rvg,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+URL: https://github.com/JBUH-skin-microbiome/jbsmRpackage
